@@ -182,7 +182,7 @@ tr{cursor:pointer;transition:background .1s}
 .prio.critical{color:var(--red)}.prio.high{color:var(--orange)}.prio.medium{color:var(--cyan)}.prio.low{color:var(--muted)}
 .prio-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
 .tier-tag{font-size:11px;color:var(--muted);background:var(--bg3);border:1px solid var(--border);padding:2px 8px;border-radius:5px}
-.sla-ok{color:var(--green)}.sla-warn{color:var(--orange)}.sla-breach{color:var(--red)}
+.sla-ok{color:var(--green)}.sla-warn{color:var(--orange)}.sla-breach{color:var(--red)}.sla-paused{color:var(--muted)}
 
 /* FILTERS */
 .filter-row{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
@@ -314,6 +314,16 @@ select.fi{cursor:pointer;appearance:none}
 .pbar-row{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:5px}
 .pbar-wrap{height:7px;background:var(--bg3);border-radius:4px;overflow:hidden;margin-bottom:12px}
 .pbar-fill{height:100%;border-radius:4px}
+
+.vchart{display:flex;align-items:flex-end;gap:6px;height:170px;padding:4px 2px 0}
+.vchart-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.vchart-bars{display:flex;align-items:flex-end;gap:3px;height:100%;width:100%;justify-content:center}
+.vchart-bar{width:100%;max-width:22px;border-radius:3px 3px 0 0;min-height:2px;transition:height .25s}
+.vchart-val{font-size:10.5px;font-weight:700;margin-bottom:3px;white-space:nowrap}
+.vchart-label{font-size:10px;color:var(--muted);margin-top:6px;white-space:nowrap}
+.vchart-legend{display:flex;gap:14px;margin-bottom:10px;font-size:11.5px;color:var(--muted)}
+.vchart-legend span{display:inline-flex;align-items:center;gap:5px}
+.vchart-legend i{display:inline-block;width:8px;height:8px;border-radius:2px}
 
 /* CHAT */
 .chat-box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);display:flex;flex-direction:column;height:520px}
@@ -865,6 +875,23 @@ select.fi{cursor:pointer;appearance:none}
 
       <!-- CHAMADOS report -->
       <div id="rp-section-tickets">
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px">
+          <div class="kpi" style="padding:14px 16px">
+            <div class="kpi-label" style="font-size:10px">TOTAL GERAL (DESDE O INÍCIO)</div>
+            <div class="kpi-val" style="font-size:22px;color:var(--text)" id="rp-alltime-total">—</div>
+            <div class="kpi-sub">todos os chamados já abertos no sistema</div>
+          </div>
+          <div class="kpi" style="padding:14px 16px">
+            <div class="kpi-label" style="font-size:10px">TMR · 1ª RESPOSTA</div>
+            <div class="kpi-val" style="font-size:22px;color:var(--cyan)" id="rp-tmr">—</div>
+            <div class="kpi-sub">tempo médio até o agente responder</div>
+          </div>
+          <div class="kpi" style="padding:14px 16px">
+            <div class="kpi-label" style="font-size:10px">TAXA DE REABERTURA</div>
+            <div class="kpi-val" style="font-size:22px" id="rp-reopen-rate">—</div>
+            <div class="kpi-sub"><span id="rp-reopen-count"></span> chamado(s) reaberto(s) no período</div>
+          </div>
+        </div>
         <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:18px" id="rp-kpis"></div>
         <div class="two-col" style="margin-bottom:16px">
           <div class="card"><div class="card-header"><span class="card-title">📁 Por Categoria</span></div><div class="card-body" id="rp-categories"></div></div>
@@ -875,8 +902,24 @@ select.fi{cursor:pointer;appearance:none}
           <div class="card"><div class="card-header"><span class="card-title">👤 Quem Mais Abre</span></div><div class="card-body" id="rp-users"></div></div>
         </div>
         <div class="two-col" style="margin-bottom:16px">
+          <div class="card"><div class="card-header"><span class="card-title">🖥️ Ativos com Mais Chamados</span></div><div class="card-body" id="rp-assets"></div></div>
+          <div class="card"><div class="card-header"><span class="card-title">⏳ Aging do Backlog (agora)</span></div><div class="card-body" id="rp-backlog"></div></div>
+        </div>
+        <div class="two-col" style="margin-bottom:16px">
+          <div class="card"><div class="card-header"><span class="card-title">📅 Chamados por Dia da Semana</span></div><div class="card-body" id="rp-weekday"></div></div>
+          <div class="card"><div class="card-header"><span class="card-title">🕐 Chamados por Horário</span></div><div class="card-body" id="rp-hour"></div></div>
+        </div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-header"><span class="card-title">📈 Evolução Mensal (últimos 6 meses)</span></div>
+          <div class="card-body" id="rp-monthly"></div>
+        </div>
+        <div class="two-col" style="margin-bottom:16px">
+          <div class="card"><div class="card-header"><span class="card-title">🎯 SLA Detalhado por Prioridade</span></div><div class="card-body" id="rp-sla-priority"></div></div>
           <div class="card"><div class="card-header"><span class="card-title">🏢 Por Setor</span></div><div class="card-body" id="rp-dept"></div></div>
-          <div class="card"><div class="card-header"><span class="card-title">📊 Desempenho Agentes</span></div><div class="card-body" id="rep-agents"></div></div>
+        </div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-header"><span class="card-title">📊 Desempenho Agentes</span></div>
+          <div class="card-body" id="rep-agents"></div>
         </div>
         <div class="card">
           <div class="card-header">
@@ -1966,8 +2009,17 @@ function showAlert(message, type='info') {
 }
 
 const fmtDate = iso => iso ? new Date(iso).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
-const slaRemaining = deadline => {
-  const diff = new Date(deadline) - new Date();
+// Soma o tempo ja pausado (chamado em "Aguardando") + a pausa em andamento, pra nao contar
+// contra o agente o tempo em que o chamado so depende de retorno do cliente
+const slaPausedMs = t => {
+  let ms = t.sla_paused_ms || 0;
+  if (t.sla_paused_at) ms += Date.now() - new Date(t.sla_paused_at).getTime();
+  return ms;
+};
+const slaRemaining = t => {
+  if (t.status === 'waiting') return { text: '⏸ Pausado', cls: 'sla-paused' };
+  const deadline = new Date(t.sla_resolve_deadline).getTime() + slaPausedMs(t);
+  const diff = deadline - Date.now();
   if (diff < 0) return { text: 'Vencido', cls: 'sla-breach' };
   const h = Math.floor(diff/3600000), m = Math.floor((diff%3600000)/60000);
   const cls = diff < 3600000 ? 'sla-warn' : 'sla-ok';
@@ -2139,7 +2191,7 @@ function renderTickets() {
   }
   document.getElementById('tickets-tbody').innerHTML = filtered.map(t => {
     const ag = allAgents.find(a=>a._id===t.agent_id);
-    const sla = slaRemaining(t.sla_resolve_deadline);
+    const sla = slaRemaining(t);
     // Look up client department from allClients if available
     const clientObj = (allClients||[]).find(c => c.email === t.requester_email);
     const dept = clientObj ? (clientObj.department || '—') : (t.requester_department || '—');
@@ -2202,7 +2254,7 @@ async function openTicket(id) {
   if (cached && !cached.viewed_at && t.viewed_at) { cached.viewed_at = t.viewed_at; renderTickets(); }
   document.getElementById('m-num').textContent = '#'+t.number;
   document.getElementById('m-title').textContent = t.title;
-  const sla = slaRemaining(t.sla_resolve_deadline);
+  const sla = slaRemaining(t);
   document.getElementById('m-meta').innerHTML = `
     <span class="badge ${t.status}">${statusLabel[t.status]||t.status}</span>
     <span class="prio ${t.priority}"><span class="prio-dot"></span>${prioLabel[t.priority]}</span>
@@ -2899,8 +2951,8 @@ function buildSLA(slaData, stats) {
     {p:'Média',r:'4h',res:'8h'},{p:'Baixa',r:'8h',res:'24h'}
   ].map(r=>`<div style="display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:1px solid var(--border)"><span style="color:var(--text)">${r.p}</span><span style="color:var(--muted)">Resp: ${r.r} · Res: ${r.res}</span></div>`).join('');
   document.getElementById('sla-tbody').innerHTML = (slaData||[]).slice(0,20).map(t => {
-    const sla = slaRemaining(t.sla_resolve_deadline);
-    const badge = t.sla_status==='breached'?'<span class="badge escalated">Violado</span>':t.sla_status==='risk'?'<span class="badge progress">Em Risco</span>':'<span class="badge resolved">OK</span>';
+    const sla = slaRemaining(t);
+    const badge = t.sla_status==='paused'?'<span class="badge waiting">⏸ Pausado</span>':t.sla_status==='breached'?'<span class="badge escalated">Violado</span>':t.sla_status==='risk'?'<span class="badge progress">Em Risco</span>':'<span class="badge resolved">OK</span>';
     const ag = allAgents.find(a=>a._id===t.agent_id);
     return `<tr onclick="openTicket('${t._id}')"><td><span class="tid">#${t.number}</span></td><td>${t.title.slice(0,40)}</td>
     <td><span class="prio ${t.priority}"><span class="prio-dot"></span>${prioLabel[t.priority]}</span></td>
@@ -3303,6 +3355,11 @@ function renderReportData() {
   const pColor = {critical:'var(--red)',high:'var(--orange)',medium:'var(--cyan)',low:'var(--muted)'};
   const pLabel = {critical:'Crítica',high:'Alta',medium:'Média',low:'Baixa'};
 
+  document.getElementById('rp-alltime-total').textContent = d.allTimeTotal ?? '—';
+  document.getElementById('rp-tmr').textContent = (d.avgFirstResponseHours ?? 0) + 'h';
+  document.getElementById('rp-reopen-rate').innerHTML = `<span style="color:${(d.reopenRate||0)>15?'var(--red)':(d.reopenRate||0)>5?'var(--orange)':'var(--green)'}">${d.reopenRate||0}%</span>`;
+  document.getElementById('rp-reopen-count').textContent = d.reopenedCount||0;
+
   // KPI strip
   document.getElementById('rp-kpis').innerHTML = [
     {label:'Total no Período',val:d.total,c:'var(--accent)'},
@@ -3355,6 +3412,89 @@ function renderReportData() {
     `<div class="pbar-row"><span style="font-size:12.5px">${k}</span><span style="font-weight:600">${v}</span></div>
      <div class="pbar-wrap"><div class="pbar-fill" style="width:${(v/deptMax)*100}%;background:var(--purple)"></div></div>`
   ).join('') || '<div style="color:var(--muted);font-size:13px;padding:12px">Sem dados</div>';
+
+  // Top Assets (CMDB)
+  const assetMax = d.topAssets?.[0]?.count||1;
+  document.getElementById('rp-assets').innerHTML = (d.topAssets||[]).slice(0,8).map(a=>
+    `<div style="display:flex;align-items:center;gap:8px;margin-bottom:7px">
+       <span style="font-size:10px;background:var(--bg3);padding:1px 6px;border-radius:4px;min-width:22px;text-align:center;font-weight:700">${a.count}x</span>
+       <div style="flex:1"><div style="font-size:12.5px;font-weight:500">${a.name} <span style="color:var(--muted);font-weight:400">(${a.code})</span></div><div style="font-size:11px;color:var(--muted)">${a.type||''}</div></div>
+       <div style="width:60px;height:5px;background:var(--bg3);border-radius:3px"><div style="width:${(a.count/assetMax)*100}%;height:100%;background:var(--red);border-radius:3px"></div></div>
+     </div>`
+  ).join('') || '<div style="color:var(--muted);font-size:13px;padding:12px">Nenhum chamado vinculado a um ativo no período</div>';
+
+  // Backlog aging (independente do periodo — situacao atual)
+  const backlogLabels = {'0-1d':'0–1 dia','1-3d':'1–3 dias','3-7d':'3–7 dias','7d+':'Mais de 7 dias'};
+  const backlogColors = {'0-1d':'var(--green)','1-3d':'var(--cyan)','3-7d':'var(--orange)','7d+':'var(--red)'};
+  const backlog = Object.entries(d.backlogAging||{});
+  const backlogMax = Math.max(...backlog.map(([,v])=>v),1);
+  const backlogTotal = backlog.reduce((s,[,v])=>s+v,0);
+  document.getElementById('rp-backlog').innerHTML = (backlogTotal
+    ? backlog.map(([k,v])=>
+        `<div class="pbar-row"><span style="font-size:12.5px">${backlogLabels[k]}</span><span style="font-weight:600;color:${backlogColors[k]}">${v}</span></div>
+         <div class="pbar-wrap"><div class="pbar-fill" style="width:${(v/backlogMax)*100}%;background:${backlogColors[k]}"></div></div>`
+      ).join('')
+    : '<div style="color:var(--muted);font-size:13px;padding:12px">Nenhum chamado em aberto 🎉</div>');
+
+  // By weekday — grafico de barras verticais
+  const wdLabels = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  const wd = Object.entries(d.byWeekday||{}).map(([k,v])=>[wdLabels[k],v]);
+  const wdMax = Math.max(...wd.map(([,v])=>v),1);
+  document.getElementById('rp-weekday').innerHTML = `<div class="vchart">
+    ${wd.map(([k,v])=>
+      `<div class="vchart-col">
+         <span class="vchart-val">${v}</span>
+         <div class="vchart-bars"><div class="vchart-bar" style="height:${Math.max((v/wdMax)*100,2)}%;background:var(--cyan)"></div></div>
+         <span class="vchart-label">${k}</span>
+       </div>`
+    ).join('')}
+  </div>`;
+
+  // By hour — grafico de barras verticais, 24h completas (picos ficam visiveis)
+  const hrs = Object.entries(d.byHour||{}).map(([k,v])=>[parseInt(k),v]);
+  const hrMax = Math.max(...hrs.map(([,v])=>v),1);
+  document.getElementById('rp-hour').innerHTML = (hrMax>1 || hrs.some(([,v])=>v>0)) ? `<div class="vchart" style="gap:2px">
+    ${hrs.map(([h,v])=>
+      `<div class="vchart-col">
+         ${v>0?`<span class="vchart-val" style="font-size:9px">${v}</span>`:''}
+         <div class="vchart-bars"><div class="vchart-bar" style="height:${v>0?Math.max((v/hrMax)*100,2):0}%;background:var(--purple);max-width:14px"></div></div>
+         <span class="vchart-label" style="font-size:8.5px">${h%3===0?String(h).padStart(2,'0'):''}</span>
+       </div>`
+    ).join('')}
+  </div>` : '<div style="color:var(--muted);font-size:13px;padding:12px">Sem dados no período</div>';
+
+  // Monthly trend (opened vs resolved) — barras agrupadas por mes
+  const monthNames = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  const monthly = d.monthlyTrend||[];
+  const monthlyMax = Math.max(...monthly.map(m=>Math.max(m.opened,m.resolved)),1);
+  document.getElementById('rp-monthly').innerHTML = `
+    <div class="vchart-legend">
+      <span><i style="background:var(--accent)"></i>Abertos</span>
+      <span><i style="background:var(--green)"></i>Resolvidos</span>
+    </div>
+    <div class="vchart">
+      ${monthly.map(m=>{
+        const [y,mo] = m.month.split('-');
+        const label = `${monthNames[parseInt(mo)-1]}/${y.slice(2)}`;
+        return `<div class="vchart-col">
+          <span class="vchart-val">${m.opened}/${m.resolved}</span>
+          <div class="vchart-bars">
+            <div class="vchart-bar" style="height:${Math.max((m.opened/monthlyMax)*100,2)}%;background:var(--accent)"></div>
+            <div class="vchart-bar" style="height:${Math.max((m.resolved/monthlyMax)*100,2)}%;background:var(--green)"></div>
+          </div>
+          <span class="vchart-label">${label}</span>
+        </div>`;
+      }).join('')}
+    </div>`;
+
+  // SLA detalhado por prioridade
+  const slaP = d.slaByPriority||{};
+  document.getElementById('rp-sla-priority').innerHTML = ['critical','high','medium','low'].map(k=>{
+    const v = slaP[k]||{total:0,pct:100};
+    const c = v.pct>=90?'var(--green)':v.pct>=75?'var(--orange)':'var(--red)';
+    return `<div class="pbar-row"><span style="font-size:12.5px;color:${pColor[k]}">${pLabel[k]}</span><span style="font-weight:600;color:${c}">${v.pct}%<span style="color:var(--muted);font-weight:400"> (${v.total})</span></span></div>
+     <div class="pbar-wrap"><div class="pbar-fill" style="width:${v.pct}%;background:${c}"></div></div>`;
+  }).join('');
 
   // Ticket table
   const tickets = (d.tickets||[]).slice(0,50);
@@ -3532,6 +3672,44 @@ function exportReportPDF() {
       ${bar(v,deptMax,'#8b5cf6')}
     </div>`).join('');
 
+  // Top Assets (CMDB)
+  const assetsHtml = (d.topAssets||[]).slice(0,8).map((a,i) =>
+    `<tr style="background:${i%2?'#f9fafb':'#fff'}">
+      <td style="padding:6px 10px;border:1px solid #e5e7eb;font-weight:700;text-align:center;color:#ef4444">${a.count}x</td>
+      <td style="padding:6px 10px;border:1px solid #e5e7eb">${a.name} <span style="color:#9ca3af">(${a.code})</span></td>
+      <td style="padding:6px 10px;border:1px solid #e5e7eb;color:#6b7280">${a.type||''}</td>
+    </tr>`).join('');
+
+  // Backlog aging
+  const backlogLabelsPdf = {'0-1d':'0–1 dia','1-3d':'1–3 dias','3-7d':'3–7 dias','7d+':'Mais de 7 dias'};
+  const backlogMaxPdf = Math.max(...Object.values(d.backlogAging||{}),1);
+  const backlogHtml = Object.entries(d.backlogAging||{}).map(([k,v]) =>
+    `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+      <span style="width:90px;font-size:11px;color:#374151">${backlogLabelsPdf[k]}</span>
+      ${bar(v,backlogMaxPdf,'#f59e0b')}
+    </div>`).join('');
+
+  // SLA detalhado por prioridade
+  const slaPrioHtml = ['critical','high','medium','low'].map(k => {
+    const v = (d.slaByPriority||{})[k]||{total:0,pct:100};
+    return `<tr>
+      <td style="padding:6px 10px;border:1px solid #e5e7eb;color:${pColor[k]};font-weight:600">${pLabel[k]}</td>
+      <td style="padding:6px 10px;border:1px solid #e5e7eb;text-align:center">${v.total}</td>
+      <td style="padding:6px 10px;border:1px solid #e5e7eb;text-align:center;font-weight:700;color:${v.pct>=90?'#10b981':v.pct>=75?'#f59e0b':'#ef4444'}">${v.pct}%</td>
+    </tr>`;
+  }).join('');
+
+  // Evolução mensal
+  const monthNamesPdf = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  const monthlyHtml = (d.monthlyTrend||[]).map((m,i) => {
+    const [y,mo] = m.month.split('-');
+    return `<tr style="background:${i%2?'#f9fafb':'#fff'}">
+      <td style="padding:6px 10px;border:1px solid #e5e7eb">${monthNamesPdf[parseInt(mo)-1]}/${y}</td>
+      <td style="padding:6px 10px;border:1px solid #e5e7eb;text-align:center;color:#3b82f6;font-weight:600">${m.opened}</td>
+      <td style="padding:6px 10px;border:1px solid #e5e7eb;text-align:center;color:#10b981;font-weight:600">${m.resolved}</td>
+    </tr>`;
+  }).join('');
+
   // Ticket table
   const ticketsHtml = (d.tickets||[]).slice(0,100).map((t,i) =>
     `<tr style="background:${i%2?'#f9fafb':'#fff'}">
@@ -3588,6 +3766,7 @@ function exportReportPDF() {
     <h1>📊 Relatório de Chamados de TI</h1>
     <p>${sysOrg}</p>
     <p style="margin-top:4px;color:#3b82f6;font-weight:600">Período: ${periodLabel || 'Geral'}</p>
+    <p style="margin-top:2px;color:#6b7a94;font-size:12px">Total geral de chamados já abertos no sistema (desde o início): <b>${d.allTimeTotal ?? '—'}</b></p>
   </div>
   <div class="header-right">
     <strong>HelpDesk Pro</strong><br>
@@ -3603,6 +3782,11 @@ function exportReportPDF() {
   <div class="kpi"><div class="val" style="color:${d.slaPct>=90?'#10b981':d.slaPct>=75?'#f59e0b':'#ef4444'}">${d.slaPct}%</div><div class="lbl">SLA Cumprido</div></div>
   <div class="kpi"><div class="val" style="color:#8b5cf6">${d.avgResolveHours}h</div><div class="lbl">TMA Resolução</div></div>
   <div class="kpi"><div class="val" style="color:#ef4444">${d.breached}</div><div class="lbl">Breaches SLA</div></div>
+</div>
+<div class="three-col">
+  <div class="kpi"><div class="val" style="color:#1d4ed8">${d.allTimeTotal ?? '—'}</div><div class="lbl">Total Geral (desde o início)</div></div>
+  <div class="kpi"><div class="val" style="color:#06b6d4">${d.avgFirstResponseHours ?? 0}h</div><div class="lbl">TMR · 1ª Resposta</div></div>
+  <div class="kpi"><div class="val" style="color:${(d.reopenRate||0)>15?'#ef4444':(d.reopenRate||0)>5?'#f59e0b':'#10b981'}">${d.reopenRate||0}%</div><div class="lbl">Taxa de Reabertura (${d.reopenedCount||0})</div></div>
 </div>
 
 <!-- Categoria + Prioridade -->
@@ -3626,6 +3810,30 @@ function exportReportPDF() {
   <div class="section">
     <div class="section-title">👤 Quem Mais Abre Chamados</div>
     ${usersHtml ? `<table><thead><tr><th>Nome</th><th>E-mail</th><th style="width:45px">Qtd</th></tr></thead><tbody>${usersHtml}</tbody></table>` : '<p style="color:#9ca3af;font-size:11px">Sem dados</p>'}
+  </div>
+</div>
+
+<!-- Ativos + Backlog -->
+<div class="two-col">
+  <div class="section">
+    <div class="section-title">🖥️ Ativos com Mais Chamados</div>
+    ${assetsHtml ? `<table><thead><tr><th style="width:45px">Qtd</th><th>Ativo</th><th>Tipo</th></tr></thead><tbody>${assetsHtml}</tbody></table>` : '<p style="color:#9ca3af;font-size:11px">Nenhum chamado vinculado a ativo</p>'}
+  </div>
+  <div class="section">
+    <div class="section-title">⏳ Aging do Backlog (situação atual)</div>
+    ${backlogHtml || '<p style="color:#9ca3af;font-size:11px">Nenhum chamado em aberto</p>'}
+  </div>
+</div>
+
+<!-- SLA detalhado + Evolução mensal -->
+<div class="two-col">
+  <div class="section">
+    <div class="section-title">🎯 SLA Detalhado por Prioridade</div>
+    <table><thead><tr><th>Prioridade</th><th style="width:60px">Total</th><th style="width:70px">SLA</th></tr></thead><tbody>${slaPrioHtml}</tbody></table>
+  </div>
+  <div class="section">
+    <div class="section-title">📈 Evolução Mensal (6 meses)</div>
+    <table><thead><tr><th>Mês</th><th style="width:70px">Abertos</th><th style="width:80px">Resolvidos</th></tr></thead><tbody>${monthlyHtml}</tbody></table>
   </div>
 </div>
 

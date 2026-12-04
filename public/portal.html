@@ -94,7 +94,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text)}
 .ticket-info{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ticket-right{margin-left:auto;text-align:right;flex-shrink:0}
 .sla-time{font-family:'DM Mono',monospace;font-size:11.5px}
-.sla-ok{color:var(--green)}.sla-warn{color:var(--orange)}.sla-breach{color:var(--red)}
+.sla-ok{color:var(--green)}.sla-warn{color:var(--orange)}.sla-breach{color:var(--red)}.sla-paused{color:var(--muted)}
 
 /* BADGES */
 .badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:500;white-space:nowrap}
@@ -1032,7 +1032,15 @@ function closeAnnouncement() {
 const fmtDate = iso => iso ? new Date(iso).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
 const statusLabel = {open:'Aberto',progress:'Em Andamento',resolved:'Resolvido',closed:'Fechado',escalated:'Escalado',waiting:'Aguardando'};
 const prioLabel = {critical:'🔴 Crítica',high:'🟠 Alta',medium:'🟡 Média',low:'⚪ Baixa'};
-const slaRem = d => { const diff = new Date(d)-new Date(); if(diff<0) return {t:'Vencido',c:'sla-breach'}; const h=Math.floor(diff/3600000),m=Math.floor((diff%3600000)/60000); return {t:h+'h '+m+'m',c:diff<3600000?'sla-warn':'sla-ok'}; };
+const slaRem = t => {
+  if (t.status === 'waiting') return { t:'⏸ Pausado', c:'sla-paused' };
+  let pausedMs = t.sla_paused_ms || 0;
+  if (t.sla_paused_at) pausedMs += Date.now() - new Date(t.sla_paused_at).getTime();
+  const diff = new Date(t.sla_resolve_deadline).getTime() + pausedMs - Date.now();
+  if (diff<0) return {t:'Vencido',c:'sla-breach'};
+  const h=Math.floor(diff/3600000),m=Math.floor((diff%3600000)/60000);
+  return {t:h+'h '+m+'m',c:diff<3600000?'sla-warn':'sla-ok'};
+};
 
 async function init() {
   const init2 = CLIENT.name.split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase();
@@ -1102,7 +1110,7 @@ function renderMyTickets() {
 }
 
 function ticketRow(t) {
-  const sla = slaRem(t.sla_resolve_deadline);
+  const sla = slaRem(t);
   const icons = {open:'🔵',progress:'⚙',resolved:'✅',escalated:'🔴',waiting:'⏳',closed:'🔒'};
   const hasReply  = agentReplyTicketIds.has(t._id);
   const hasUpdate = !hasReply && updatedTicketIds.has(t._id);

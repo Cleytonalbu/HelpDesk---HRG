@@ -565,6 +565,14 @@ async function init() {
 // ── TICKETS ───────────────────────────────────────────────────────────────────
 const statusLabel = {open:'Aberto',progress:'Em Andamento',resolved:'Resolvido',closed:'Fechado',escalated:'Escalado',waiting:'Aguardando'};
 const prioLabel   = {critical:'Crítica',high:'Alta',medium:'Média',low:'Baixa'};
+// O relogio do SLA fica pausado enquanto o chamado esta "Aguardando" retorno do cliente —
+// o prazo cresce junto com o tempo pausado, entao o restante fica congelado nesse status.
+function isSlaBreached(t) {
+  if (t.status === 'resolved' || t.status === 'closed') return false;
+  let pausedMs = t.sla_paused_ms || 0;
+  if (t.sla_paused_at) pausedMs += Date.now() - new Date(t.sla_paused_at).getTime();
+  return (new Date(t.sla_resolve_deadline).getTime() + pausedMs) < Date.now();
+}
 const catIcon     = {hardware:'💻',software:'⚙',rede:'🌐',acesso:'🔑',impressora:'🖨',datashow:'📽',outros:'📋'};
 
 function fmtDate(iso) {
@@ -600,7 +608,7 @@ async function loadTickets() {
   const progress = allTickets.filter(t=>t.status==='progress').length;
   const today    = new Date().toISOString().slice(0,10);
   const resolvedToday = allTickets.filter(t=>t.status==='resolved' && (t.resolved_at||'').slice(0,10)===today).length;
-  const breached = allTickets.filter(t=>t.status!=='resolved' && t.status!=='closed' && new Date(t.sla_resolve_deadline) < new Date()).length;
+  const breached = allTickets.filter(isSlaBreached).length;
   document.getElementById('kpi-open').textContent     = open;
   document.getElementById('kpi-progress').textContent = progress;
   document.getElementById('kpi-resolved').textContent = resolvedToday;
@@ -608,8 +616,7 @@ async function loadTickets() {
 
   // Priority list on home: unread client replies first, then unseen new tickets, then SLA breach
   const priority = allTickets.filter(t =>
-    clientReplyIds.has(t._id) || (t.status==='open' && !t.viewed_at) ||
-    (t.status!=='resolved' && t.status!=='closed' && new Date(t.sla_resolve_deadline) < new Date())
+    clientReplyIds.has(t._id) || (t.status==='open' && !t.viewed_at) || isSlaBreached(t)
   ).slice(0, 6);
   document.getElementById('home-priority').innerHTML = priority.length
     ? priority.map(t => ticketItemHTML(t)).join('')
