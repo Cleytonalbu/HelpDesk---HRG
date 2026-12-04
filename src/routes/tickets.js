@@ -5,6 +5,7 @@ const auth = require('../middleware/auth');
 const multer = require('multer');
 const path = require('path');
 const fs   = require('fs');
+const { slaDeadline } = require('../lib/sla');
 
 const UPLOAD_DIR = path.join(__dirname, '../../uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -15,9 +16,6 @@ const storage = multer.diskStorage({
 const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 } });
 
 const now = () => new Date().toISOString();
-const SLA_HOURS = { critical:[0.5,2], high:[1,4], medium:[4,8], low:[8,24] };
-const slaDeadline = (prio, created, idx) =>
-  new Date(new Date(created).getTime() + SLA_HOURS[prio][idx]*3600000).toISOString();
 
 // GET /api/tickets — list with optional filters
 router.get('/', auth, (req, res) => {
@@ -247,6 +245,8 @@ router.post('/', auth, (req, res) => {
       sla_response_deadline: slaDeadline(prio, created, 0),
       sla_resolve_deadline:  slaDeadline(prio, created, 1),
       sla_breached: false, resolved_at: null, closed_at: null,
+      first_response_at: null, reopened_count: 0,
+      sla_paused_at: null, sla_paused_ms: 0,
       created_at: created, updated_at: created,
     };
     db.tickets.insert(ticket, (err, doc) => {
@@ -262,26 +262,49 @@ router.post('/', auth, (req, res) => {
 // PATCH /api/tickets/:id
 router.patch('/:id', auth, (req, res) => {
   const allowed = ['status','priority','tier','agent_id','asset_id','title','description','category','requester_dept'];
-  const update = { updated_at: now() };
-  allowed.forEach(k => { if (req.body[k] !== undefined) update[k] = req.body[k]; });
-  if (update.status === 'resolved' && !update.resolved_at) update.resolved_at = now();
-  if (update.status === 'closed')   update.closed_at = now();
-  db.tickets.update({ _id: req.params.id }, { $set: update }, {}, (err, n) => {
-    if (!n) return res.status(404).json({ error: 'Nao encontrado' });
-    if (req.body.agent_id) {
-      db.agents.findOne({ _id: req.body.agent_id }, (err, ag) => {
-        if (!ag) return;
-        const tierPart = req.body.tier ? ` (${req.body.tier})` : '';
-        const selfAssign = req.user._id === ag._id;
+  db.tickets.findOne({ _id: req.params.id }, (errFind, existing) => {
+    if (!existing) return res.status(404).json({ error: 'Nao encontrado' });
+    const ts = now();
+    const update = { updated_at: ts };
+    allowed.forEach(k => { if (req.body[k] !== undefined) update[k] = req.body[k]; });
+    if (update.status === 'resolved' && !update.resolved_at) update.resolved_at = ts;
+    if (update.status === 'closed')   update.closed_at = ts;
+    // Reabertura: volta de resolvido/fechado para um status ativo — conta pra taxa de reabertura do relatório
+    const isReopen = update.status && ['open','progress','waiting','escalated'].includes(update.status)
+      && ['resolved','closed'].includes(existing.status);
+    if (isReopen) update.reopened_count = (existing.reopened_count||0) + 1;
+    // Pausa o relogio do SLA enquanto o chamado fica "Aguardando" — some o tempo de espera
+    // da contagem de violacao, ja que nesse status o agente depende de retorno do cliente.
+    if (update.status === 'waiting' && existing.status !== 'waiting') {
+      update.sla_paused_at = ts;
+    } else if (existing.status === 'waiting' && update.status && update.status !== 'waiting') {
+      const pausedSince = existing.sla_paused_at ? new Date(existing.sla_paused_at).getTime() : new Date(ts).getTime();
+      update.sla_paused_ms = (existing.sla_paused_ms||0) + Math.max(0, new Date(ts).getTime() - pausedSince);
+      update.sla_paused_at = null;
+    }
+    db.tickets.update({ _id: req.params.id }, { $set: update }, {}, (err, n) => {
+      if (!n) return res.status(404).json({ error: 'Nao encontrado' });
+      if (req.body.agent_id) {
+        db.agents.findOne({ _id: req.body.agent_id }, (err, ag) => {
+          if (!ag) return;
+          const tierPart = req.body.tier ? ` (${req.body.tier})` : '';
+          const selfAssign = req.user._id === ag._id;
+          db.comments.insert({ _id:uuid(), ticket_id:req.params.id,
+            agent_id:req.user._id, author_name:req.user.name,
+            body: selfAssign
+              ? `Chamado atribuído a ${ag.name}${tierPart}.`
+              : `Chamado atribuído a ${ag.name}${tierPart} por ${req.user.name}.`,
+            type:'system', created_at:now() });
+        });
+      }
+      if (isReopen) {
         db.comments.insert({ _id:uuid(), ticket_id:req.params.id,
           agent_id:req.user._id, author_name:req.user.name,
-          body: selfAssign
-            ? `Chamado atribuído a ${ag.name}${tierPart}.`
-            : `Chamado atribuído a ${ag.name}${tierPart} por ${req.user.name}.`,
+          body: `🔁 Chamado reaberto por ${req.user.name}.`,
           type:'system', created_at:now() });
-      });
-    }
-    res.json({ message: 'Atualizado' });
+      }
+      res.json({ message: 'Atualizado' });
+    });
   });
 });
 
@@ -305,6 +328,8 @@ router.post('/:id/comments', auth, (req, res) => {
     agent_id: isAgent ? req.user._id : null, author_name:req.user.name,
     body, type:type||'reply', created_at:now() };
   db.tickets.update({ _id: req.params.id }, { $set: { updated_at: now() } }, {});
+  // Marca o tempo da 1a resposta do agente (so a primeira vez) para o relatorio de TMR
+  if (isAgent) db.tickets.update({ _id: req.params.id, $or:[{first_response_at:null},{first_response_at:{$exists:false}}] }, { $set: { first_response_at: now() } }, {});
   db.comments.insert(comment, (err, doc) => res.status(201).json(doc));
 });
 
@@ -329,6 +354,7 @@ router.post('/:id/attachments', auth, upload.single('file'), (req, res) => {
         agent_id: isAgent ? req.user._id : null, author_name:req.user.name,
         body: `📎 Anexou um arquivo: ${req.file.originalname}`, type:'attachment', created_at:now() };
       db.tickets.update({ _id: req.params.id }, { $set: { updated_at: now() } }, {});
+      if (isAgent) db.tickets.update({ _id: req.params.id, $or:[{first_response_at:null},{first_response_at:{$exists:false}}] }, { $set: { first_response_at: now() } }, {});
       db.comments.insert(noteComment, () => {});
       res.status(201).json(doc);
     });
