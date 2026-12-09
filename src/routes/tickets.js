@@ -325,7 +325,8 @@ router.post('/:id/comments', auth, (req, res) => {
   if (!body) return res.status(400).json({ error: 'body obrigatorio' });
   const isAgent = req.user.userType !== 'client';
   const comment = { _id:uuid(), ticket_id:req.params.id,
-    agent_id: isAgent ? req.user._id : null, author_name:req.user.name,
+    agent_id: isAgent ? req.user._id : null, client_id: isAgent ? null : req.user._id,
+    author_name:req.user.name,
     body, type:type||'reply', created_at:now() };
   db.tickets.update({ _id: req.params.id }, { $set: { updated_at: now() } }, {});
   // Marca o tempo da 1a resposta do agente (so a primeira vez) para o relatorio de TMR
@@ -342,21 +343,81 @@ router.post('/:id/attachments', auth, upload.single('file'), (req, res) => {
       fs.unlink(req.file.path, () => {});
       return res.status(403).json({ error: 'Acesso negado' });
     }
-    const att = { _id:uuid(), ticket_id:req.params.id, comment_id:req.body.comment_id||null,
-      filename:req.file.filename, original_name:req.file.originalname,
-      mimetype:req.file.mimetype, size_bytes:req.file.size, created_at:now() };
-    db.attachments.insert(att, (err2, doc) => {
-      // Anexo sozinho (sem texto) não tocava updated_at nem aparecia na timeline — passava
-      // despercebido para quem está do outro lado. Agora vira uma mensagem na conversa e
-      // dispara a mesma notificação em tempo real de uma resposta.
-      const isAgent = req.user.userType !== 'client';
-      const noteComment = { _id:uuid(), ticket_id:req.params.id,
-        agent_id: isAgent ? req.user._id : null, author_name:req.user.name,
-        body: `📎 Anexou um arquivo: ${req.file.originalname}`, type:'attachment', created_at:now() };
-      db.tickets.update({ _id: req.params.id }, { $set: { updated_at: now() } }, {});
-      if (isAgent) db.tickets.update({ _id: req.params.id, $or:[{first_response_at:null},{first_response_at:{$exists:false}}] }, { $set: { first_response_at: now() } }, {});
-      db.comments.insert(noteComment, () => {});
-      res.status(201).json(doc);
+    const isAgent = req.user.userType !== 'client';
+    const insertAttachment = (commentId) => {
+      const att = { _id:uuid(), ticket_id:req.params.id, comment_id:commentId,
+        filename:req.file.filename, original_name:req.file.originalname,
+        mimetype:req.file.mimetype, size_bytes:req.file.size, created_at:now() };
+      db.attachments.insert(att, (err2, doc) => {
+        db.tickets.update({ _id: req.params.id }, { $set: { updated_at: now() } }, {});
+        if (isAgent) db.tickets.update({ _id: req.params.id, $or:[{first_response_at:null},{first_response_at:{$exists:false}}] }, { $set: { first_response_at: now() } }, {});
+        res.status(201).json(doc);
+      });
+    };
+    const requestedCommentId = req.body.comment_id || null;
+    if (requestedCommentId) {
+      // Anexo enviado junto com uma resposta/nota de texto — só pendura o arquivo nela
+      // (comment_id), sem criar outra linha na timeline pra nao duplicar a mensagem.
+      db.comments.findOne({ _id: requestedCommentId, ticket_id: req.params.id }, (e, c) => {
+        insertAttachment(c ? requestedCommentId : null);
+      });
+    } else {
+      // Anexo avulso (sem texto) — cria a propria mensagem de sistema pra aparecer na
+      // timeline e ja vincula o anexo a ela, pra exibir a pre-visualizacao na mesma bolha.
+      const commentId = uuid();
+      db.comments.insert({ _id:commentId, ticket_id:req.params.id,
+        agent_id: isAgent ? req.user._id : null, client_id: isAgent ? null : req.user._id,
+        author_name:req.user.name,
+        body: `📎 Anexou um arquivo: ${req.file.originalname}`, type:'attachment', created_at:now() },
+        () => insertAttachment(commentId));
+    }
+  });
+});
+
+// Mensagens só podem ser editadas/excluídas por quem escreveu, e só por um tempo curto
+// depois de enviadas — evita reescrever histórico de conversa já lido pela outra parte.
+const EDIT_WINDOW_MS = 15 * 60 * 1000;
+const EDITABLE_COMMENT_TYPES = ['reply', 'note', 'attachment'];
+
+function findOwnedEditableComment(req, callback) {
+  db.comments.findOne({ _id: req.params.commentId, ticket_id: req.params.id }, (err, c) => {
+    if (!c) return callback({ status: 404, error: 'Mensagem nao encontrada' });
+    if (!EDITABLE_COMMENT_TYPES.includes(c.type)) return callback({ status: 403, error: 'Esta mensagem nao pode ser alterada' });
+    const isAgent = req.user.userType !== 'client';
+    const isOwner = isAgent ? c.agent_id === req.user._id : c.client_id === req.user._id;
+    if (!isOwner) return callback({ status: 403, error: 'Voce so pode alterar suas proprias mensagens' });
+    if (Date.now() - new Date(c.created_at).getTime() > EDIT_WINDOW_MS)
+      return callback({ status: 403, error: 'O tempo para editar ou excluir essa mensagem expirou' });
+    callback(null, c);
+  });
+}
+
+// PATCH /api/tickets/:id/comments/:commentId — editar o texto de uma mensagem propria, recente
+router.patch('/:id/comments/:commentId', auth, (req, res) => {
+  const body = (req.body.body || '').trim();
+  if (!body) return res.status(400).json({ error: 'body obrigatorio' });
+  findOwnedEditableComment(req, (fail, c) => {
+    if (fail) return res.status(fail.status).json({ error: fail.error });
+    if (c.type === 'attachment') return res.status(403).json({ error: 'Mensagens de anexo nao tem texto para editar' });
+    const edited_at = now();
+    db.comments.update({ _id: c._id }, { $set: { body, edited_at } }, {}, (err, n) => {
+      if (!n) return res.status(404).json({ error: 'Mensagem nao encontrada' });
+      res.json({ message: 'Atualizado', body, edited_at });
+    });
+  });
+});
+
+// DELETE /api/tickets/:id/comments/:commentId — excluir uma mensagem propria, recente
+router.delete('/:id/comments/:commentId', auth, (req, res) => {
+  findOwnedEditableComment(req, (fail, c) => {
+    if (fail) return res.status(fail.status).json({ error: fail.error });
+    db.attachments.find({ comment_id: c._id }, (err, atts) => {
+      (atts||[]).forEach(a => fs.unlink(path.join(UPLOAD_DIR, a.filename), () => {}));
+      db.attachments.remove({ comment_id: c._id }, { multi: true }, () => {
+        db.comments.remove({ _id: c._id }, {}, () => {
+          res.json({ message: 'Excluido' });
+        });
+      });
     });
   });
 });

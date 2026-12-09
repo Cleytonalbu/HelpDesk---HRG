@@ -916,7 +916,7 @@ select.fi{cursor:pointer;appearance:none}
 const API = '/api';
 let TOKEN = localStorage.getItem('hd_client_token') || localStorage.getItem('hd_token');
 let CLIENT = JSON.parse(localStorage.getItem('hd_client') || localStorage.getItem('hd_agent') || 'null');
-let myTickets = [], allKBCats = [], allKBArts = [], currentId = null, myFilter = 'all';
+let myTickets = [], allKBCats = [], allKBArts = [], currentId = null, myFilter = 'all', currentTicketDetail = null;
 
 // Demo: use agent token if no client token
 if (!TOKEN) { window.location.href = '/'; }
@@ -1143,6 +1143,7 @@ function filterMyTickets(status, el) {
 async function openTicket(id) {
   currentId = id;
   const t = await api('GET','/tickets/'+id);
+  currentTicketDetail = t;
   document.getElementById('m-num').textContent = '#'+t.number;
   document.getElementById('m-title').textContent = t.title;
   document.getElementById('m-meta').innerHTML = `<span class="badge ${t.status}">${statusLabel[t.status]}</span><span class="prio ${t.priority}"><span class="prio-dot"></span>${prioLabel[t.priority]}</span>`;
@@ -1158,6 +1159,14 @@ async function openTicket(id) {
       📎 <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a.original_name}</span>
     </a>`).join('');
   const tlColors = {system:'gray',reply:'blue',note:'orange',escalation:'red',attachment:'purple'};
+  const attachmentsByCommentIdP = {};
+  attachments.forEach(a => { if (a.comment_id) (attachmentsByCommentIdP[a.comment_id] = attachmentsByCommentIdP[a.comment_id]||[]).push(a); });
+  const attachmentInlineHTMLP = a => {
+    const url = `${API}/tickets/${t._id}/attachments/${a.filename}?token=${encodeURIComponent(TOKEN)}`;
+    return (a.mimetype||'').startsWith('image/')
+      ? `<a href="${url}" target="_blank" rel="noopener" style="display:block;margin-top:8px;width:fit-content"><img src="${url}" alt="${a.original_name}" style="max-width:240px;max-height:240px;border-radius:9px;border:1px solid var(--border);display:block"></a>`
+      : `<a href="${url}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--accent);text-decoration:none;background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:6px 9px;margin-top:8px;width:fit-content">📎 <span>${a.original_name}</span></a>`;
+  };
   const descBlock = t.description ? `
     <div class="tl-item">
       <div class="tl-l"><div class="tl-dot blue">📋</div><div class="tl-line"></div></div>
@@ -1166,14 +1175,27 @@ async function openTicket(id) {
         <div class="tl-desc">${t.description}</div>
       </div>
     </div>` : '';
-  document.getElementById('m-tl').innerHTML = descBlock + ((t.comments||[]).map((c,i,arr)=>`
+  document.getElementById('m-tl').innerHTML = descBlock + ((t.comments||[]).map((c,i,arr)=>{
+    const atts = attachmentsByCommentIdP[c._id] || [];
+    const showText = !(c.type==='attachment' && atts.length);
+    const isOwner = c.client_id === CLIENT._id;
+    const withinEditWindow = (Date.now() - new Date(c.created_at).getTime()) <= 15*60*1000;
+    const canEdit = isOwner && withinEditWindow && c.type==='reply';
+    const canDelete = isOwner && withinEditWindow && (c.type==='reply' || c.type==='attachment');
+    const actionsHTML = (canEdit || canDelete) ? `<span style="margin-left:8px;font-size:11px;color:var(--muted)">
+        ${canEdit?`<span onclick="startEditComment('${c._id}')" title="Editar" style="cursor:pointer;margin-right:6px;opacity:.8">✏️</span>`:''}
+        ${canDelete?`<span onclick="deleteComment('${c._id}')" title="Excluir" style="cursor:pointer;opacity:.8">🗑️</span>`:''}
+      </span>` : '';
+    return `
     <div class="tl-item">
       <div class="tl-l"><div class="tl-dot ${tlColors[c.type]||'gray'}">${c.type==='note'?'📝':c.type==='system'?'⚙':c.type==='attachment'?'📎':'💬'}</div>${i<arr.length-1?'<div class="tl-line"></div>':''}</div>
       <div style="flex:1;padding-top:4px">
-        <span class="tl-actor">${c.author_name}</span><span class="tl-time">${fmtDate(c.created_at)}</span>
-        <div class="${c.type==='system'?'tl-system-msg':c.type==='attachment'?'tl-attachment-msg':'tl-msg'}">${c.body}</div>
+        <span class="tl-actor">${c.author_name}</span><span class="tl-time">${fmtDate(c.created_at)}${c.edited_at?' <span style="color:var(--muted)">(editado)</span>':''}</span>${actionsHTML}
+        ${showText ? `<div id="mtlmsg-${c._id}" class="${c.type==='system'?'tl-system-msg':c.type==='attachment'?'tl-attachment-msg':'tl-msg'}">${c.body}</div>` : ''}
+        ${atts.map(attachmentInlineHTMLP).join('')}
       </div>
-    </div>`).join('') || (descBlock ? '' : '<div style="color:var(--muted);font-size:13px;padding:16px">Nenhuma interação registrada.</div>'));
+    </div>`;
+  }).join('') || (descBlock ? '' : '<div style="color:var(--muted);font-size:13px;padding:16px">Nenhuma interação registrada.</div>'));
   if (t.status==='resolved'||t.status==='closed') document.getElementById('rating-section').style.display='block';
   else document.getElementById('rating-section').style.display='none';
   document.getElementById('ticket-modal').classList.add('open');
@@ -1184,6 +1206,40 @@ async function sendReply() {
   if (!body) return;
   await api('POST','/tickets/'+currentId+'/comments',{body,type:'reply'});
   document.getElementById('reply-body').value='';
+  openTicket(currentId);
+}
+
+function escapeHtml(s) {
+  return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function startEditComment(commentId) {
+  const c = (currentTicketDetail && currentTicketDetail.comments || []).find(x => x._id === commentId);
+  if (!c) return;
+  const el = document.getElementById('mtlmsg-'+commentId);
+  if (!el) return;
+  el.innerHTML = `
+    <textarea id="edit-ta-${commentId}" style="width:100%;min-height:60px;font-family:inherit;font-size:13px;padding:6px;border-radius:6px;border:1px solid var(--border);background:var(--bg)">${escapeHtml(c.body)}</textarea>
+    <div style="margin-top:6px;display:flex;gap:8px">
+      <button class="btn btn-sm" onclick="saveEditComment('${commentId}')">Salvar</button>
+      <button class="btn btn-sm btn-ghost" onclick="openTicket(currentId)">Cancelar</button>
+    </div>`;
+  document.getElementById('edit-ta-'+commentId).focus();
+}
+
+async function saveEditComment(commentId) {
+  const ta = document.getElementById('edit-ta-'+commentId);
+  const body = ta ? ta.value.trim() : '';
+  if (!body) return;
+  const r = await api('PATCH', '/tickets/'+currentId+'/comments/'+commentId, { body });
+  if (r && r.error) { showAlert(r.error, 'error'); return; }
+  openTicket(currentId);
+}
+
+async function deleteComment(commentId) {
+  if (!confirm('Excluir esta mensagem? Esta ação não pode ser desfeita.')) return;
+  const r = await api('DELETE', '/tickets/'+currentId+'/comments/'+commentId);
+  if (r && r.error) { showAlert(r.error, 'error'); return; }
   openTicket(currentId);
 }
 

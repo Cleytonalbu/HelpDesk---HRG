@@ -490,7 +490,7 @@ let CLIENT  = JSON.parse(localStorage.getItem('hd_client') || 'null');
 let myTickets = [];
 let allKBCats = [], allKBArts = [];
 let dsReservations = [], dsOffset = 0;
-let currentTicketId = null, dsEditId = null;
+let currentTicketId = null, dsEditId = null, currentTicketDetail = null;
 let activeTicketFilter = 'all';
 const dsMonths = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const dsDays   = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
@@ -728,6 +728,7 @@ async function openTicketSheet(id) {
   currentTicketId = id;
   const t = await api('GET', `/tickets/${id}`);
   if (!t || t.error) return;
+  currentTicketDetail = t;
   document.getElementById('ts-num').textContent   = '#' + t.number;
   document.getElementById('ts-title').textContent = t.title;
   document.getElementById('ts-badge').innerHTML   = `<span class="badge ${t.status}">${statusLabel[t.status]||t.status}</span>`;
@@ -746,18 +747,39 @@ async function openTicketSheet(id) {
   document.getElementById('ts-reply').value = '';
 
   const tlColorCls = {system:'#94a3b8',reply:'#2563eb',note:'#d97706',escalation:'#ef4444',attachment:'#7c3aed'};
+  const attachmentsByCommentIdM = {};
+  attachments.forEach(a => { if (a.comment_id) (attachmentsByCommentIdM[a.comment_id] = attachmentsByCommentIdM[a.comment_id]||[]).push(a); });
+  const attachmentInlineHTMLM = a => {
+    const url = `${API}/tickets/${t._id}/attachments/${a.filename}?token=${encodeURIComponent(TOKEN)}`;
+    return (a.mimetype||'').startsWith('image/')
+      ? `<a href="${url}" target="_blank" rel="noopener" style="display:block;margin-top:8px;width:fit-content"><img src="${url}" alt="${a.original_name}" style="max-width:220px;max-height:220px;border-radius:10px;border:1px solid var(--border);display:block"></a>`
+      : `<a href="${url}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--accent);text-decoration:none;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-top:8px;width:fit-content">📎 <span>${a.original_name}</span></a>`;
+  };
   document.getElementById('ts-timeline').innerHTML = (t.comments||[]).length
-    ? (t.comments||[]).map(c => `
+    ? (t.comments||[]).map(c => {
+        const atts = attachmentsByCommentIdM[c._id] || [];
+        const showText = !(c.type==='attachment' && atts.length);
+        const isOwner = c.client_id === CLIENT._id;
+        const withinEditWindow = (Date.now() - new Date(c.created_at).getTime()) <= 15*60*1000;
+        const canEdit = isOwner && withinEditWindow && c.type==='reply';
+        const canDelete = isOwner && withinEditWindow && (c.type==='reply' || c.type==='attachment');
+        const actionsHTML = (canEdit || canDelete) ? `<span style="margin-left:8px;font-size:11px;color:var(--muted2)">
+            ${canEdit?`<span onclick="startEditComment('${c._id}')" title="Editar" style="cursor:pointer;margin-right:6px;opacity:.8">✏️</span>`:''}
+            ${canDelete?`<span onclick="deleteComment('${c._id}')" title="Excluir" style="cursor:pointer;opacity:.8">🗑️</span>`:''}
+          </span>` : '';
+        return `
         <div style="display:flex;gap:10px;margin-bottom:12px">
           <div style="width:28px;height:28px;border-radius:50%;background:${tlColorCls[c.type]||'#94a3b8'}22;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0">
             ${c.type==='system'?'⚙':c.type==='note'?'📝':c.type==='escalation'?'⬆':c.type==='attachment'?'📎':'💬'}
           </div>
           <div style="flex:1">
             <div style="font-size:12px;font-weight:600;color:var(--text)">${c.author_name}</div>
-            <div style="font-size:11px;color:var(--muted2);margin-bottom:4px">${fmtDate(c.created_at)}</div>
-            <div style="font-size:13.5px;line-height:1.5;font-weight:${c.type==='attachment'?'600':'400'};color:${c.type==='attachment'?'#7c3aed':'inherit'};background:${c.type==='note'?'#fffbeb':c.type==='attachment'?'#f3e8ff':c.type==='system'?'#f8fafc':'#f0f4ff'};padding:10px 12px;border-radius:10px">${c.body}</div>
+            <div style="font-size:11px;color:var(--muted2);margin-bottom:4px">${fmtDate(c.created_at)}${c.edited_at?' <span>(editado)</span>':''}${actionsHTML}</div>
+            ${showText ? `<div id="tsmsg-${c._id}" style="font-size:13.5px;line-height:1.5;font-weight:${c.type==='attachment'?'600':'400'};color:${c.type==='attachment'?'#7c3aed':'inherit'};background:${c.type==='note'?'#fffbeb':c.type==='attachment'?'#f3e8ff':c.type==='system'?'#f8fafc':'#f0f4ff'};padding:10px 12px;border-radius:10px">${c.body}</div>` : ''}
+            ${atts.map(attachmentInlineHTMLM).join('')}
           </div>
-        </div>`).join('')
+        </div>`;
+      }).join('')
     : '<div style="text-align:center;color:var(--muted);font-size:13px;padding:16px">Nenhuma interação ainda.</div>';
 
   openSheet('ticket-sheet');
@@ -771,6 +793,40 @@ async function sendReply() {
     document.getElementById('ts-reply').value = '';
     openTicketSheet(currentTicketId);
   }
+}
+
+function escapeHtml(s) {
+  return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function startEditComment(commentId) {
+  const c = (currentTicketDetail && currentTicketDetail.comments || []).find(x => x._id === commentId);
+  if (!c) return;
+  const el = document.getElementById('tsmsg-'+commentId);
+  if (!el) return;
+  el.innerHTML = `
+    <textarea id="edit-ta-${commentId}" style="width:100%;min-height:60px;font-family:inherit;font-size:13px;padding:6px;border-radius:6px;border:1px solid var(--border);background:var(--bg)">${escapeHtml(c.body)}</textarea>
+    <div style="margin-top:6px;display:flex;gap:8px">
+      <button class="btn btn-sm" onclick="saveEditComment('${commentId}')">Salvar</button>
+      <button class="btn btn-sm btn-ghost" onclick="openTicketSheet(currentTicketId)">Cancelar</button>
+    </div>`;
+  document.getElementById('edit-ta-'+commentId).focus();
+}
+
+async function saveEditComment(commentId) {
+  const ta = document.getElementById('edit-ta-'+commentId);
+  const body = ta ? ta.value.trim() : '';
+  if (!body) return;
+  const r = await api('PATCH', `/tickets/${currentTicketId}/comments/${commentId}`, { body });
+  if (r && r.error) { alert(r.error); return; }
+  openTicketSheet(currentTicketId);
+}
+
+async function deleteComment(commentId) {
+  if (!confirm('Excluir esta mensagem? Esta ação não pode ser desfeita.')) return;
+  const r = await api('DELETE', `/tickets/${currentTicketId}/comments/${commentId}`);
+  if (r && r.error) { alert(r.error); return; }
+  openTicketSheet(currentTicketId);
 }
 
 // ── NEW TICKET ────────────────────────────────────────────────────────────────

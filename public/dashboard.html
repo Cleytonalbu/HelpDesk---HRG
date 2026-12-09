@@ -1417,7 +1417,7 @@ select.fi{cursor:pointer;appearance:none}
           <button class="btn btn-ghost btn-sm" onclick="escalateTicket()">⬆ Escalar</button>
           <button class="btn btn-ghost btn-sm" onclick="showAlert('Iniciando acesso remoto…', 'info')">🖥 Acesso Remoto</button>
           <button class="btn btn-primary btn-sm" onclick="resolveTicket()">✅ Resolver</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteTicket()" style="margin-top:4px;border-top:1px solid var(--border);padding-top:10px">🗑 Excluir Chamado</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteTicket()" style="margin-top:4px;border-top:1px solid var(--border);padding-top:10px">🗑️ Excluir Chamado</button>
         </div>
       </div>
     </div>
@@ -1892,7 +1892,7 @@ select.fi{cursor:pointer;appearance:none}
 const API = '/api';
 let TOKEN = localStorage.getItem('hd_token');
 let AGENT = JSON.parse(localStorage.getItem('hd_agent') || 'null');
-let allTickets = [], allAgents = [], allClients = [], currentTicketId = null;
+let allTickets = [], allAgents = [], allClients = [], currentTicketId = null, currentTicketDetail = null;
 let activeFilter = 'all';
 let activeRequesterFilter = null, activeRequesterLabel = '';
 let editingAgentId = null, currentClientId = null;
@@ -2250,6 +2250,7 @@ async function openTicket(id) {
   renderReplyFileList();
   if (clientReplyTicketIds.has(id)) markSeenAgent(id);
   const t = await api('GET', '/tickets/'+id);
+  currentTicketDetail = t;
   // GET already marked the ticket as viewed server-side (first agent to open it) — sync the local cache so the "Novo" badge clears immediately, for this agent and anyone who reloads
   const cached = allTickets.find(x => x._id === id);
   if (cached && !cached.viewed_at && t.viewed_at) { cached.viewed_at = t.viewed_at; renderTickets(); }
@@ -2289,6 +2290,14 @@ async function openTicket(id) {
     </a>`).join('');
 
   const tlColors = {system:'gray',reply:'blue',note:'orange',escalation:'red',attachment:'purple'};
+  const attachmentsByComment = {};
+  (t.attachments||[]).forEach(a => { if (a.comment_id) (attachmentsByComment[a.comment_id] = attachmentsByComment[a.comment_id]||[]).push(a); });
+  const attachmentInlineHTML = a => {
+    const url = `${API}/tickets/${t._id}/attachments/${a.filename}?token=${encodeURIComponent(TOKEN)}`;
+    return (a.mimetype||'').startsWith('image/')
+      ? `<a href="${url}" target="_blank" rel="noopener" style="display:block;margin-top:8px;width:fit-content"><img src="${url}" alt="${a.original_name}" style="max-width:240px;max-height:240px;border-radius:9px;border:1px solid var(--border);display:block"></a>`
+      : `<a href="${url}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--accent);text-decoration:none;background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:6px 9px;margin-top:8px;width:fit-content">📎 <span>${a.original_name}</span></a>`;
+  };
   const descBlock = t.description ? `
   <div class="tl-item">
     <div class="tl-l">
@@ -2300,7 +2309,20 @@ async function openTicket(id) {
       <div class="tl-desc">${t.description}</div>
     </div>
   </div>` : '';
-  document.getElementById('m-timeline').innerHTML = descBlock + (t.comments||[]).map((c,i,arr)=>`
+  document.getElementById('m-timeline').innerHTML = descBlock + (t.comments||[]).map((c,i,arr)=>{
+    const atts = attachmentsByComment[c._id] || [];
+    // Mensagem automática de "anexou um arquivo" vira redundante quando já achamos a prévia —
+    // só mantém o texto cru como fallback pra anexos antigos sem vínculo (dado legado).
+    const showText = !(c.type==='attachment' && atts.length);
+    const isOwner = c.agent_id === AGENT._id;
+    const withinEditWindow = (Date.now() - new Date(c.created_at).getTime()) <= 15*60*1000;
+    const canEdit = isOwner && withinEditWindow && (c.type==='reply' || c.type==='note');
+    const canDelete = isOwner && withinEditWindow && ['reply','note','attachment'].includes(c.type);
+    const actionsHTML = (canEdit || canDelete) ? `<span style="margin-left:8px;font-size:11px;color:var(--muted)">
+        ${canEdit?`<span onclick="startEditComment('${c._id}')" title="Editar" style="cursor:pointer;margin-right:6px;opacity:.8">✏️</span>`:''}
+        ${canDelete?`<span onclick="deleteComment('${c._id}')" title="Excluir" style="cursor:pointer;opacity:.8">🗑️</span>`:''}
+      </span>` : '';
+    return `
     <div class="tl-item">
       <div class="tl-l">
         <div class="tl-dot ${tlColors[c.type]||'gray'}">
@@ -2310,13 +2332,16 @@ async function openTicket(id) {
       </div>
       <div class="tl-r">
         <span class="tl-actor">${c.author_name}</span>
-        <span class="tl-time">${fmtDate(c.created_at)}</span>
-        <div class="${c.type==='note'?'tl-note':c.type==='system'?'tl-system':c.type==='attachment'?'tl-attachment':'tl-msg'}">${c.body}</div>
+        <span class="tl-time">${fmtDate(c.created_at)}${c.edited_at?' <span style="color:var(--muted)">(editado)</span>':''}</span>
+        ${actionsHTML}
+        ${showText ? `<div id="tlmsg-${c._id}" class="${c.type==='note'?'tl-note':c.type==='system'?'tl-system':c.type==='attachment'?'tl-attachment':'tl-msg'}">${c.body}</div>` : ''}
+        ${atts.map(attachmentInlineHTML).join('')}
         ${c.type==='reply' && c.agent_id ? (t.client_viewed_at && t.client_viewed_at >= c.created_at
           ? `<div style="font-size:10.5px;margin-top:4px;color:var(--accent);font-weight:500">✓✓ Visto pelo cliente em ${fmtDate(t.client_viewed_at)}</div>`
           : `<div style="font-size:10.5px;margin-top:4px;color:var(--muted)">✓ Enviado</div>`) : ''}
       </div>
-    </div>`).join('') || '<div style="color:var(--muted);font-size:13px">Nenhuma interação ainda.</div>';
+    </div>`;
+  }).join('') || '<div style="color:var(--muted);font-size:13px">Nenhuma interação ainda.</div>';
 
   document.getElementById('ticket-modal').classList.add('open');
 }
@@ -2349,10 +2374,11 @@ function replyRemoveFile(i) { replySelectedFiles.splice(i, 1); renderReplyFileLi
 
 document.getElementById('reply-file-input').addEventListener('change', e => { replyAddFiles(e.target.files); e.target.value = ''; });
 
-async function uploadReplyAttachments(ticketId, files) {
+async function uploadReplyAttachments(ticketId, files, commentId) {
   for (const f of files) {
     const fd = new FormData();
     fd.append('file', f);
+    if (commentId) fd.append('comment_id', commentId);
     await fetch(API + '/tickets/' + ticketId + '/attachments', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + TOKEN },
@@ -2364,12 +2390,52 @@ async function uploadReplyAttachments(ticketId, files) {
 async function sendReply(type) {
   const body = document.getElementById('reply-body').value.trim();
   if (!body && !replySelectedFiles.length) return;
-  if (body) await api('POST', '/tickets/'+currentTicketId+'/comments', { body, type });
+  let commentId = null;
+  // Cria a mensagem de texto primeiro pra poder vincular o(s) anexo(s) a ela —
+  // assim resposta + anexo aparecem juntos na mesma bolha, em vez de duas linhas na timeline.
+  if (body) {
+    const c = await api('POST', '/tickets/'+currentTicketId+'/comments', { body, type });
+    commentId = c && c._id;
+  }
   if (replySelectedFiles.length) {
-    await uploadReplyAttachments(currentTicketId, replySelectedFiles);
+    await uploadReplyAttachments(currentTicketId, replySelectedFiles, commentId);
     replySelectedFiles = [];
   }
   document.getElementById('reply-body').value = '';
+  openTicket(currentTicketId);
+}
+
+function escapeHtml(s) {
+  return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function startEditComment(commentId) {
+  const c = (currentTicketDetail && currentTicketDetail.comments || []).find(x => x._id === commentId);
+  if (!c) return;
+  const el = document.getElementById('tlmsg-'+commentId);
+  if (!el) return;
+  el.innerHTML = `
+    <textarea id="edit-ta-${commentId}" style="width:100%;min-height:60px;font-family:inherit;font-size:13px;padding:6px;border-radius:6px;border:1px solid var(--border);background:var(--bg)">${escapeHtml(c.body)}</textarea>
+    <div style="margin-top:6px">
+      <button class="btn btn-sm" onclick="saveEditComment('${commentId}')">Salvar</button>
+      <button class="btn btn-sm btn-ghost" onclick="openTicket(currentTicketId)">Cancelar</button>
+    </div>`;
+  document.getElementById('edit-ta-'+commentId).focus();
+}
+
+async function saveEditComment(commentId) {
+  const ta = document.getElementById('edit-ta-'+commentId);
+  const body = ta ? ta.value.trim() : '';
+  if (!body) return;
+  const r = await api('PATCH', '/tickets/'+currentTicketId+'/comments/'+commentId, { body });
+  if (r && r.error) { showToast(r.error, 'red'); return; }
+  openTicket(currentTicketId);
+}
+
+async function deleteComment(commentId) {
+  if (!confirm('Excluir esta mensagem? Esta ação não pode ser desfeita.')) return;
+  const r = await api('DELETE', '/tickets/'+currentTicketId+'/comments/'+commentId);
+  if (r && r.error) { showToast(r.error, 'red'); return; }
   openTicket(currentTicketId);
 }
 
@@ -2860,7 +2926,7 @@ function filterAssets() {
         <td>
           <div style="display:flex;gap:5px">
             <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openAssetForm('${a._id}')">✏</button>
-            <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteAsset('${a._id}','${a.name.replace(/'/g,"\\'")}')">🗑</button>
+            <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteAsset('${a._id}','${a.name.replace(/'/g,"\\'")}')">🗑️</button>
           </div>
         </td>
       </tr>`).join('')
@@ -2935,7 +3001,7 @@ async function deleteAsset(id, name) {
   if (!confirm(`Remover o ativo "${name}"?\n\nEsta ação não pode ser desfeita.`)) return;
   const r = await api('DELETE', `/assets/${id}`);
   if (r.message) {
-    showToast(`🗑 Ativo "${name}" removido.`, 'muted');
+    showToast(`🗑️ Ativo "${name}" removido.`, 'muted');
     loadAll();
   } else {
     showToast('Erro ao remover ativo: ' + (r.error || ''), 'red');
@@ -3882,7 +3948,7 @@ function buildKB(cats, arts) {
        <span style="color:var(--muted);font-size:14px;width:24px;text-align:center;flex-shrink:0">📄</span>
        <div class="kb-art-info"><div class="kb-art-title">${a.title}</div>
        <div class="kb-art-meta">${fmtDate(a.updated_at)} · <span class="helpful">${a.helpful_pct||0}% útil</span> · ${a.views||0} views</div></div>
-       ${isAdmin ? `<button class="btn btn-ghost btn-sm" style="font-size:11px" onclick="event.stopPropagation();deleteKBArticle('${a._id}','${a.title.replace(/'/g,"\\'")}')">🗑</button>` : ''}
+       ${isAdmin ? `<button class="btn btn-ghost btn-sm" style="font-size:11px" onclick="event.stopPropagation();deleteKBArticle('${a._id}','${a.title.replace(/'/g,"\\'")}')">🗑️</button>` : ''}
        <span style="color:var(--muted);font-size:12px">›</span>
      </div>`
   ).join('');
