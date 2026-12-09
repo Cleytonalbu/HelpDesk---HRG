@@ -805,7 +805,7 @@ function startEditComment(commentId) {
   const el = document.getElementById('tsmsg-'+commentId);
   if (!el) return;
   el.innerHTML = `
-    <textarea id="edit-ta-${commentId}" style="width:100%;min-height:60px;font-family:inherit;font-size:13px;padding:6px;border-radius:6px;border:1px solid var(--border);background:var(--bg)">${escapeHtml(c.body)}</textarea>
+    <textarea id="edit-ta-${commentId}" style="width:100%;min-height:60px;font-family:inherit;font-size:13px;padding:6px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text)">${escapeHtml(c.body)}</textarea>
     <div style="margin-top:6px;display:flex;gap:8px">
       <button class="btn btn-sm" onclick="saveEditComment('${commentId}')">Salvar</button>
       <button class="btn btn-sm btn-ghost" onclick="openTicketSheet(currentTicketId)">Cancelar</button>
