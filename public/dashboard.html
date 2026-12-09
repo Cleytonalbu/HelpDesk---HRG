@@ -859,6 +859,7 @@ select.fi{cursor:pointer;appearance:none}
           <div class="tab" onclick="setReportPeriod('last_month',this)">Último mês</div>
           <div class="tab" onclick="setReportPeriod('last_7',this)">7 dias</div>
           <div class="tab" onclick="setReportPeriod('last_30',this)">30 dias</div>
+          <div class="tab" onclick="setReportPeriod('all',this)">Geral</div>
           <div class="tab" onclick="setReportPeriod('custom',this)">Personalizado</div>
         </div>
         <div id="custom-range" style="display:none;gap:8px;align-items:center;display:flex">
@@ -3329,7 +3330,7 @@ async function loadReportData() {
     document.getElementById('rp-period-label').textContent = `${fmtDateShort(from)} – ${fmtDateShort(to)}`;
   } else {
     periodQS = `period=${currentReportPeriod}`;
-    const labels = { current_month:'Mês atual', last_month:'Último mês', last_7:'Últimos 7 dias', last_30:'Últimos 30 dias' };
+    const labels = { current_month:'Mês atual', last_month:'Último mês', last_7:'Últimos 7 dias', last_30:'Últimos 30 dias', all:'Geral (desde o início)' };
     document.getElementById('rp-period-label').textContent = labels[currentReportPeriod]||'';
   }
   reportData = await api('GET', `/reports/tickets?${periodQS}`);
@@ -3541,7 +3542,7 @@ async function loadActReportData() {
     document.getElementById('rp-period-label').textContent = `${fmtDateShort(from)} \u2013 ${fmtDateShort(to)}`;
   } else {
     url += `period=${currentReportPeriod}`;
-    const labels = { current_month:'M\u00EAs atual', last_month:'\u00DAltimo m\u00EAs', last_7:'\u00DAltimos 7 dias', last_30:'\u00DAltimos 30 dias' };
+    const labels = { current_month:'M\u00EAs atual', last_month:'\u00DAltimo m\u00EAs', last_7:'\u00DAltimos 7 dias', last_30:'\u00DAltimos 30 dias', all:'Geral (desde o in\u00EDcio)' };
     document.getElementById('rp-period-label').textContent = labels[currentReportPeriod]||'';
   }
   actReportData = await api('GET', url);

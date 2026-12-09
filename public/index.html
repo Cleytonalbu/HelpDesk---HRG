@@ -23,7 +23,8 @@
 html,body{height:100%}
 /* Logos */
 .logo-bar{display:flex;align-items:center;justify-content:center;gap:18px;padding:24px 28px;background:#ffffff;border-radius:12px;margin-bottom:4px}
-.logo-bar img{height:192px;object-fit:contain}
+.logo-bar img{height:192px;max-width:100%;object-fit:contain}
+.logo-bar img.logo-sm{height:174px}
 .logo-sep{width:1px;height:36px;background:rgba(0,0,0,0.12)}
 
 body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);display:flex;align-items:stretch}
@@ -126,8 +127,9 @@ select.form-input{appearance:none;cursor:pointer}
     justify-content: flex-start;
   }
 
-  .logo-bar { padding: 14px 18px; }
-  .logo-bar img { height: 52px; }
+  .logo-bar { padding: 14px 18px; flex-wrap: wrap; row-gap: 10px; }
+  .logo-bar img { height: 100px; }
+  .logo-bar img.logo-sm { height: 90px; }
 
   .ft { font-size: 20px; }
   .seg { margin-bottom: 24px; }
@@ -198,9 +200,9 @@ select.form-input{appearance:none;cursor:pointer}
 <!-- RIGHT PANEL -->
 <div class="right">
   <div class="logo-bar">
-    <img src="/img/hospital-regional.png" alt="Hospital Regional" style="height:192px;object-fit:contain">
+    <img src="/img/hospital-regional.png" alt="Hospital Regional">
     <div class="logo-sep"></div>
-    <img src="/img/pb-saude.png" alt="PB Saúde" style="height:174px;object-fit:contain">
+    <img src="/img/pb-saude.png" alt="PB Saúde" class="logo-sm">
   </div>
   <div style="height:20px"></div>
   <div class="tab-toggle">

@@ -72,6 +72,12 @@ input[type="date"],input[type="time"]{color-scheme:dark}
 .kpi-val{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;line-height:1}
 .kpi-lbl{font-size:11px;color:var(--muted);font-weight:500}
 
+/* ── REPORTS ─────────────────────────────────── */
+.pbar-row{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:5px}
+.pbar-wrap{height:7px;background:var(--bg3);border-radius:4px;overflow:hidden;margin-bottom:12px}
+.pbar-fill{height:100%;border-radius:4px}
+.rep-card-title{font-size:12.5px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+
 /* ── SECTION TITLE ───────────────────────────── */
 .sec-title{font-family:'Syne',sans-serif;font-size:14px;font-weight:800;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between}
 .sec-more{font-size:12px;color:var(--accent);font-weight:500;font-family:'DM Sans',sans-serif;cursor:pointer}
@@ -214,6 +220,57 @@ textarea.fi{resize:none;line-height:1.5}
     <div id="users-list"></div>
   </div>
 
+  <!-- ── RELATÓRIOS ────────────────────────────── -->
+  <div class="view" id="v-reports">
+    <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin-bottom:14px;scrollbar-width:none">
+      <div class="chip" id="rpf-current_month" onclick="setReportPeriodM('current_month',this)" style="background:var(--accent);color:#fff;padding:7px 14px;border-radius:20px;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap">Mês atual</div>
+      <div class="chip" id="rpf-last_month"    onclick="setReportPeriodM('last_month',this)"    style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:7px 14px;border-radius:20px;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap">Último mês</div>
+      <div class="chip" id="rpf-last_7"        onclick="setReportPeriodM('last_7',this)"        style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:7px 14px;border-radius:20px;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap">7 dias</div>
+      <div class="chip" id="rpf-last_30"       onclick="setReportPeriodM('last_30',this)"       style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:7px 14px;border-radius:20px;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap">30 dias</div>
+      <div class="chip" id="rpf-all"           onclick="setReportPeriodM('all',this)"           style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:7px 14px;border-radius:20px;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap">Geral</div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-val" id="rp-alltime-m" style="color:var(--text);font-size:22px">—</div><div class="kpi-lbl">Total Geral (desde o início)</div></div>
+      <div class="kpi-card"><div class="kpi-val" id="rp-tmr-m" style="color:var(--accent);font-size:22px">—</div><div class="kpi-lbl">TMR · 1ª Resposta</div></div>
+      <div class="kpi-card"><div class="kpi-val" id="rp-total-m" style="color:var(--text);font-size:22px">—</div><div class="kpi-lbl">Total no Período</div></div>
+      <div class="kpi-card"><div class="kpi-val" id="rp-resolved-m" style="color:var(--green);font-size:22px">—</div><div class="kpi-lbl">Resolvidos</div></div>
+      <div class="kpi-card"><div class="kpi-val" id="rp-slapct-m" style="font-size:22px">—</div><div class="kpi-lbl">SLA Cumprido</div></div>
+      <div class="kpi-card"><div class="kpi-val" id="rp-tma-m" style="color:var(--purple);font-size:22px">—</div><div class="kpi-lbl">TMA Resolução</div></div>
+      <div class="kpi-card"><div class="kpi-val" id="rp-breach-m" style="color:var(--red);font-size:22px">—</div><div class="kpi-lbl">Violações SLA</div></div>
+      <div class="kpi-card"><div class="kpi-val" id="rp-reopen-m" style="font-size:22px">—</div><div class="kpi-lbl">Reabertura (<span id="rp-reopen-count-m">0</span>)</div></div>
+    </div>
+
+    <div class="card">
+      <div class="rep-card-title">📁 Por Categoria</div>
+      <div id="rp-categories-m"></div>
+    </div>
+    <div class="card">
+      <div class="rep-card-title">🚦 Por Prioridade</div>
+      <div id="rp-priority-m"></div>
+    </div>
+    <div class="card">
+      <div class="rep-card-title">🎯 SLA Detalhado por Prioridade</div>
+      <div id="rp-sla-priority-m"></div>
+    </div>
+    <div class="card">
+      <div class="rep-card-title">⏳ Aging do Backlog (agora)</div>
+      <div id="rp-backlog-m"></div>
+    </div>
+    <div class="card">
+      <div class="rep-card-title">👤 Quem Mais Abre</div>
+      <div id="rp-users-m"></div>
+    </div>
+    <div class="card">
+      <div class="rep-card-title">🖥️ Ativos com Mais Chamados</div>
+      <div id="rp-assets-m"></div>
+    </div>
+    <div class="card">
+      <div class="rep-card-title">📊 Desempenho Agentes</div>
+      <div id="rp-agents-m"></div>
+    </div>
+  </div>
+
   <!-- ── PROFILE ───────────────────────────────── -->
   <div class="view" id="v-profile">
     <div class="profile-av-wrap">
@@ -246,6 +303,7 @@ textarea.fi{resize:none;line-height:1.5}
   <button class="bnav-btn active" id="nav-home"    onclick="showView('home')">    <span class="ico">🏠</span><span class="lbl">Início</span></button>
   <button class="bnav-btn"        id="nav-tickets" onclick="showView('tickets')"> <span class="ico">🎫</span><span class="lbl">Chamados</span></button>
   <button class="bnav-btn"        id="nav-users"   onclick="showView('users')">   <span class="ico">👥</span><span class="lbl">Usuários</span></button>
+  <button class="bnav-btn"        id="nav-reports" onclick="showView('reports')"><span class="ico">📊</span><span class="lbl">Relatórios</span></button>
   <button class="bnav-btn"        id="nav-profile" onclick="showView('profile')"><span class="ico">👤</span><span class="lbl">Perfil</span></button>
 </nav>
 
@@ -531,7 +589,7 @@ function closeAnnouncement() {
 }
 
 // ── NAVIGATION ────────────────────────────────────────────────────────────────
-const viewTitles = { home: 'Painel do Agente', tickets: 'Chamados', users: 'Usuários', profile: 'Meu Perfil' };
+const viewTitles = { home: 'Painel do Agente', tickets: 'Chamados', users: 'Usuários', reports: 'Relatórios', profile: 'Meu Perfil' };
 
 function showView(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -543,6 +601,7 @@ function showView(id) {
   if (navBtn) navBtn.classList.add('active');
   if (id === 'tickets') loadTickets();
   if (id === 'users')   loadUsers();
+  if (id === 'reports') loadReportDataM();
 }
 
 // ── INIT ──────────────────────────────────────────────────────────────────────
@@ -858,6 +917,110 @@ function filterUsersM(q) {
       ? `${filtered.length} de ${allClientsM.length} usuários`
       : `${allClientsM.length} usuário${allClientsM.length===1?'':'s'} cadastrado${allClientsM.length===1?'':'s'}`;
   }
+}
+
+// ── RELATÓRIOS ──────────────────────────────────────────────────────────────
+let currentReportPeriodM = 'current_month';
+let reportDataM = null;
+
+function setReportPeriodM(period, el) {
+  currentReportPeriodM = period;
+  document.querySelectorAll('#v-reports .chip').forEach(c => {
+    c.style.background = 'var(--bg3)'; c.style.border = '1px solid var(--border)'; c.style.color = 'var(--text)';
+  });
+  el.style.background = 'var(--accent)'; el.style.border = 'none'; el.style.color = '#fff';
+  loadReportDataM();
+}
+
+async function loadReportDataM() {
+  reportDataM = await api('GET', `/reports/tickets?period=${currentReportPeriodM}`);
+  renderReportDataM();
+  const ag = await api('GET', `/reports/agents?period=${currentReportPeriodM}`);
+  const agMax = Math.max(...(ag||[]).map(a=>a.total),1);
+  document.getElementById('rp-agents-m').innerHTML = (ag||[]).filter(a=>a.total>0).sort((a,b)=>b.total-a.total).slice(0,6).map(a=>
+    `<div class="pbar-row"><span>${a.name}</span><span style="color:${a.color||'var(--accent)'};font-weight:600">${a.total}</span></div>
+     <div class="pbar-wrap"><div class="pbar-fill" style="width:${(a.total/agMax)*100}%;background:${a.color||'var(--accent)'}"></div></div>`
+  ).join('') || '<div style="color:var(--muted);font-size:12.5px;padding:8px 0">Sem dados no período</div>';
+}
+
+function renderReportDataM() {
+  if (!reportDataM) return;
+  const d = reportDataM;
+  const pColor = {critical:'var(--red)',high:'var(--orange)',medium:'#06b6d4',low:'var(--muted)'};
+  const pLabel = {critical:'Crítica',high:'Alta',medium:'Média',low:'Baixa'};
+
+  document.getElementById('rp-alltime-m').textContent = d.allTimeTotal ?? '—';
+  document.getElementById('rp-tmr-m').textContent = (d.avgFirstResponseHours ?? 0) + 'h';
+  document.getElementById('rp-total-m').textContent = d.total ?? 0;
+  document.getElementById('rp-resolved-m').textContent = d.resolved ?? 0;
+  document.getElementById('rp-tma-m').textContent = (d.avgResolveHours ?? 0) + 'h';
+  document.getElementById('rp-breach-m').textContent = d.breached ?? 0;
+  const slaEl = document.getElementById('rp-slapct-m');
+  slaEl.textContent = (d.slaPct ?? 100) + '%';
+  slaEl.style.color = d.slaPct>=90 ? 'var(--green)' : 'var(--orange)';
+  const reopenEl = document.getElementById('rp-reopen-m');
+  reopenEl.textContent = (d.reopenRate||0) + '%';
+  reopenEl.style.color = (d.reopenRate||0)>15?'var(--red)':(d.reopenRate||0)>5?'var(--orange)':'var(--green)';
+  document.getElementById('rp-reopen-count-m').textContent = d.reopenedCount||0;
+
+  const barList = (entries, max, color, labelFn) => entries.map(([k,v])=>
+    `<div class="pbar-row"><span>${labelFn?labelFn(k):k}</span><span style="font-weight:600">${v}</span></div>
+     <div class="pbar-wrap"><div class="pbar-fill" style="width:${(v/max)*100}%;background:${color}"></div></div>`
+  ).join('');
+
+  const cats = Object.entries(d.byCategory||{}).sort((a,b)=>b[1]-a[1]);
+  document.getElementById('rp-categories-m').innerHTML = cats.length
+    ? barList(cats, cats[0][1]||1, 'var(--accent)') : '<div style="color:var(--muted);font-size:12.5px">Sem dados no período</div>';
+
+  const prios = Object.entries(d.byPriority||{}).sort((a,b)=>b[1]-a[1]);
+  document.getElementById('rp-priority-m').innerHTML = prios.length
+    ? prios.map(([k,v])=>{
+        const max = prios[0][1]||1;
+        return `<div class="pbar-row"><span style="color:${pColor[k]||'var(--text)'}">${pLabel[k]||k}</span><span style="color:${pColor[k]||'var(--text)'};font-weight:600">${v}</span></div>
+         <div class="pbar-wrap"><div class="pbar-fill" style="width:${(v/max)*100}%;background:${pColor[k]||'var(--accent)'}"></div></div>`;
+      }).join('')
+    : '<div style="color:var(--muted);font-size:12.5px">Sem dados no período</div>';
+
+  const slaP = d.slaByPriority||{};
+  document.getElementById('rp-sla-priority-m').innerHTML = ['critical','high','medium','low'].map(k=>{
+    const v = slaP[k]||{total:0,pct:100};
+    const c = v.pct>=90?'var(--green)':v.pct>=75?'var(--orange)':'var(--red)';
+    return `<div class="pbar-row"><span style="color:${pColor[k]}">${pLabel[k]}</span><span style="font-weight:600;color:${c}">${v.pct}%<span style="color:var(--muted);font-weight:400"> (${v.total})</span></span></div>
+     <div class="pbar-wrap"><div class="pbar-fill" style="width:${v.pct}%;background:${c}"></div></div>`;
+  }).join('');
+
+  const backlogLabels = {'0-1d':'0–1 dia','1-3d':'1–3 dias','3-7d':'3–7 dias','7d+':'Mais de 7 dias'};
+  const backlogColors = {'0-1d':'var(--green)','1-3d':'#06b6d4','3-7d':'var(--orange)','7d+':'var(--red)'};
+  const backlog = Object.entries(d.backlogAging||{});
+  const backlogMax = Math.max(...backlog.map(([,v])=>v),1);
+  const backlogTotal = backlog.reduce((s,[,v])=>s+v,0);
+  document.getElementById('rp-backlog-m').innerHTML = backlogTotal
+    ? backlog.map(([k,v])=>
+        `<div class="pbar-row"><span>${backlogLabels[k]}</span><span style="font-weight:600;color:${backlogColors[k]}">${v}</span></div>
+         <div class="pbar-wrap"><div class="pbar-fill" style="width:${(v/backlogMax)*100}%;background:${backlogColors[k]}"></div></div>`
+      ).join('')
+    : '<div style="color:var(--muted);font-size:12.5px">Nenhum chamado em aberto 🎉</div>';
+
+  const users = (d.byUser||[]).slice(0,6);
+  document.getElementById('rp-users-m').innerHTML = users.length
+    ? users.map(u=>
+        `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+           <div class="um-av" style="width:28px;height:28px;font-size:10px">${(u.name||'?').split(' ').map(x=>x[0]).join('').slice(0,2)}</div>
+           <div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${u.name}</div><div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${u.email}</div></div>
+           <span style="font-weight:600;font-size:12.5px">${u.count}</span>
+         </div>`
+      ).join('')
+    : '<div style="color:var(--muted);font-size:12.5px">Sem dados</div>';
+
+  const assets = (d.topAssets||[]).slice(0,6);
+  document.getElementById('rp-assets-m').innerHTML = assets.length
+    ? assets.map(a=>
+        `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+           <span style="font-size:10px;background:var(--bg3);padding:1px 6px;border-radius:4px;font-weight:700">${a.count}x</span>
+           <div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.name} <span style="color:var(--muted);font-weight:400">(${a.code})</span></div><div style="font-size:11px;color:var(--muted)">${a.type||''}</div></div>
+         </div>`
+      ).join('')
+    : '<div style="color:var(--muted);font-size:12.5px">Nenhum chamado vinculado a um ativo</div>';
 }
 
 function openUserEditSheet(id) {
